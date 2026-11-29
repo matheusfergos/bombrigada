@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const W = 400, H = 240, N = 44, SIDE = 10;
+    const W = 480, H = 360, N = 44, SIDE = 10;
     const cv = document.getElementById('c'), ctx = cv.getContext('2d');
     cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
     const stage = document.getElementById('stage');
@@ -47,26 +47,27 @@
     }
     const tiles = {};
     tiles[GRASS] = [0, 1, 2, 3].map(v => diamond(['#4a8c3c', '#3b7232', '#63a84a'], 10 + v, (put, r) => {
-        const D = hex('#2f5e28'), L = hex('#7cc05a');
+    const D = hex('#2f5e28'), L = hex('#7cc05a');
         for (let k = 0; k < 7; k++) { const x = 4 + (r() * 24 | 0), y = 2 + (r() * 12 | 0); if (ins(x, y) && ins(x + 1, y - 1)) { put(x, y, D); put(x + 1, y - 1, L); } }
         if (v === 3) { const F = [hex('#f4e05a'), hex('#ffffff'), hex('#e070c0')]; for (let k = 0; k < 5; k++) { const x = 6 + (r() * 20 | 0), y = 3 + (r() * 10 | 0); if (ins(x, y)) put(x, y, F[k % 3]); } }
     }));
     tiles[SAND] = [0, 1, 2, 3].map(v => diamond(['#cdb574', '#ad955a', '#e3d092'], 30 + v));
     tiles[ASH] = [0, 1, 2, 3].map(v => diamond(['#4a4238', '#38312a', '#5e5446'], 50 + v, (put, r) => {
-        const E = hex('#9a3a1a'); for (let k = 0; k < 2; k++) { const x = 8 + (r() * 16 | 0), y = 4 + (r() * 8 | 0); if (ins(x, y)) put(x, y, E); }
+    const E = hex('#9a3a1a'); for (let k = 0; k < 2; k++) { const x = 8 + (r() * 16 | 0), y = 4 + (r() * 8 | 0); if (ins(x, y)) put(x, y, E); }
     }));
     tiles[PAD] = [diamond(['#70707a', '#5a5a64', '#8a8a94'], 70, put => {
-        const Y = hex('#f2c43a');
+    const Y = hex('#f2c43a');
         for (let y = 4; y <= 11; y++) { put(11, y, Y); put(12, y, Y); put(19, y, Y); put(20, y, Y); }
         for (let x = 11; x <= 20; x++) { put(x, 7, Y); put(x, 8, Y); }
     })];
+
     const waterFrames = [0, 1, 2].map(f => diamond(['#2c5cae', '#244c94', '#3a70c4'], 100 + f, put => {
-        const L = hex('#9ccaf6'), M = hex('#5a96dc');
+    const L = hex('#9ccaf6'), M = hex('#5a96dc');
         for (let k = 0; k < 5; k++) { const y = 2 + ((k * 3 + f * 2) % 12), x = 5 + ((k * 7 + f * 5) % 20); if (ins(x, y) && ins(x + 2, y)) { put(x, y, M); put(x + 1, y, L); put(x + 2, y, M); } }
     }));
     const wetImg = sprite(32, 16, put => { for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) if (ins(x, y, .95) && (x + y) % 2 === 0) put(x, y, [40, 90, 190, 120]); });
     function sideSprite(left, top, a, b) {
-        const T = hex(top), A = hex(a), B = hex(b);
+    const T = hex(top), A = hex(a), B = hex(b);
         return sprite(32, 16 + SIDE, put => {
             const r = rng(left ? 5 : 6);
             const x0 = left ? 0 : 16, x1 = left ? 16 : 32;
@@ -364,7 +365,7 @@
             for (let j = 0; j < 2; j++) { const xx = x + (R() * 3 | 0) - 1, yy = y + (R() * 3 | 0) - 1; if (xx >= 0 && yy >= 0 && xx < N && yy < N && tree[yy * N + xx] === 1) fire[yy * N + xx] = .2; }
         }
         lightningT = (16 + R() * 14) / (1 + wave * .15);
-        banner = { text: 'ONDA ' + wave, sub: n + ' FOCOS DE INCÊNDIO', t: 2.5 };
+        banner = { text: 'RODADA ' + wave, sub: n + ' FOCOS DE INCÊNDIO', t: 2.5 };
         blip([392, 523, 659], .1);
         fireTick(true);
     }
@@ -652,7 +653,7 @@
         const low = heli.tank < 20 && Math.floor(T * 4) % 2;
         bar(40, 3, 60, 7, heli.tank / 100, low ? '#e04030' : '#3a86e0');
         txt('PTS ' + String(score).padStart(6, '0'), 110, 3, '#ffe678');
-        txt('ONDA ' + wave, 222, 3, '#fff');
+        txt('RODADA ' + wave, 222, 3, '#fff');
         const health = aliveTrees / initTrees;
         txt('MATA', 292, 3, '#8ad870');
         bar(328, 3, 66, 7, health, health < .6 ? '#e0a030' : '#4ab040');
@@ -660,7 +661,7 @@
 
         // vento + focos
         ctx.fillStyle = 'rgba(8,10,24,.6)'; ctx.fillRect(2, H - 34, 92, 32);
-        txt('VENTO', 6, H - 30, '#c8d0e0');
+        txt('RAIO', 6, H - 30, '#c8d0e0');
         const vx = (wind.x - wind.y) * 16, vy = (wind.x + wind.y) * 8, vl = Math.hypot(vx, vy) || 1;
         const cx = 74, cy = H - 26, L = 4 + wind.s * 6;
         ctx.fillStyle = '#c8d0e0';
@@ -691,25 +692,26 @@
             txt('FLORESTA PERDIDA', W / 2, 70, '#ff5a2a', 'center', 16);
             txt('MAIS DA METADE DA MATA QUEIMOU', W / 2, 96, '#e0c0b0', 'center');
             txt('PONTOS: ' + score, W / 2, 120, '#ffe678', 'center');
-            txt('ONDAS: ' + wave + '   FOCOS APAGADOS: ' + extTotal, W / 2, 136, '#fff', 'center');
+            txt('RODADA' + wave + '   FOCOS APAGADOS: ' + extTotal, W / 2, 136, '#fff', 'center');
             if (Math.floor(T * 2) % 2) txt('ENTER / TOQUE P/ RECOMEÇAR', W / 2, 168, '#9ccaf6', 'center');
         }
     }
     function drawTitle() {
         ctx.fillStyle = 'rgba(6,8,20,.55)'; ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = 'rgba(6,8,20,.75)'; ctx.fillRect(0, 22, W, 52);
-        txt('HELI-BRIGADA', W / 2 + 2, 30, '#8c2020', 'center', 24);
-        txt('HELI-BRIGADA', W / 2, 28, '#ffb030', 'center', 24);
-        txt('PROTÓTIPO ISOMÉTRICO 16-BIT', W / 2, 58, '#c8d0e0', 'center');
+        txt('BOMBRIGADA', W / 2 + 2, 30, '#8c2020', 'center', 24);
+        txt('BOMBRIGADA', W / 2, 28, '#ffb030', 'center', 24);
+        txt('APAGUE AS QUEIMADAS, FOCOS INCENDIOS', W / 2, 58, '#c8d0e0', 'center');
+        // txt('NÃO DEIXE MAIS DA METADE DA MATA QUEIMAR', W / 2, 160, '#8ad870', 'center');
         const lines = [
             ['SETAS / WASD', 'VOAR'],
-            ['ESPAÇO NO LAGO', 'ENCHER O BALDE'],
+            ['ESPAÇO NO LAGO', 'ENCHER'],
             ['ESPAÇO NO FOGO', 'SOLTAR ÁGUA'],
             ['C', 'TROCAR PINTURA'],
             ['P / M', 'PAUSA / SOM'],
         ];
         lines.forEach(([a, b], k) => { txt(a, W / 2 - 8, 86 + k * 13, '#ffe678', 'right'); txt(b, W / 2 + 8, 86 + k * 13, '#fff'); });
-        txt('NÃO DEIXE MAIS DA METADE DA MATA QUEIMAR', W / 2, 160, '#8ad870', 'center');
+       
         if (Math.floor(T * 2) % 2) txt('PRESSIONE ENTER OU TOQUE', W / 2, 186, '#9ccaf6', 'center');
     }
 
