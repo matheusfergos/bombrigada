@@ -7,20 +7,66 @@
   <title>BOMBRIGADA</title>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
- 
 </head>
 
 <body>
-  <div id="wrap">
-    <div id="stage"><canvas id="c"></canvas>
-      <div id="scan"></div>
-    </div>
+  <div id="app">
+    <main id="game-area">
+      <div id="stage">
+        <canvas id="c"></canvas>
+        <div id="scan"></div>
+      </div>
+
+      <form id="start-box" autocomplete="off">
+        <label for="player-name">NOME DO PILOTO</label>
+        <div class="start-row">
+          <input id="player-name" type="text" maxlength="12" placeholder="SEU NOME" spellcheck="false">
+          <button id="btn-start" type="submit">DECOLAR</button>
+        </div>
+      </form>
+
+      <div id="touch">
+        <div id="joy">
+          <div id="knob"></div>
+        </div>
+        <button id="act" type="button">ÁGUA</button>
+      </div>
+    </main>
+
+    <aside id="sidebar" aria-label="Ranking de pontuação">
+      <div class="sb-head">
+        <div class="sb-title">RANKING</div>
+        <div class="sb-sub">TOP 10 BRIGADISTAS</div>
+      </div>
+
+      <div class="sb-card">
+        <div class="sb-label">PILOTO ATUAL</div>
+        <div class="sb-pilot-row">
+          <span id="cur-pilot">PILOTO</span>
+          <button id="btn-edit-name" type="button">EDITAR</button>
+        </div>
+        <div class="sb-live">
+          <span>PTS <strong id="live-score">000000</strong></span>
+          <span>ROD <strong id="live-wave">0</strong></span>
+        </div>
+      </div>
+
+      <div class="sb-rank-wrap">
+        <ol id="rank-list"></ol>
+      </div>
+
+      <div class="sb-foot">
+        <div class="sb-keys">
+          <div><span>WASD / SETAS</span><em>VOAR</em></div>
+          <div><span>ESPAÇO</span><em>ÁGUA / ENCHER</em></div>
+          <div><span>ESC</span><em>PAUSA</em></div>
+          <div><span>M</span><em>SOM</em></div>
+        </div>
+        <button id="btn-clear-rank" type="button">LIMPAR RANKING</button>
+      </div>
+    </aside>
   </div>
-  <div id="touch">
-    <div id="joy">
-      <div id="knob"></div>
-    </div><button id="act">ÁGUA</button>
-  </div>
- <script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
+
 </html>

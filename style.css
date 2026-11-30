@@ -1,10 +1,471 @@
- html,body{margin:0;height:100%;background:#0b0f1e;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  #stage{position:relative;box-shadow:0 0 0 4px #000,0 0 40px rgba(0,0,0,.8)}
-  canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
-  #scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
-  #touch{display:none}
-  @media (pointer:coarse){#touch{display:block}}
-  #joy{position:fixed;left:18px;bottom:18px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.07);border:3px solid rgba(255,255,255,.25);touch-action:none}
-  #knob{position:absolute;left:40px;top:40px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.3);pointer-events:none}
-  #act{position:fixed;right:22px;bottom:34px;width:96px;height:96px;border-radius:50%;background:rgba(60,140,255,.35);border:3px solid rgba(160,210,255,.6);color:#fff;font:10px 'Press Start 2P',monospace;touch-action:none}
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    background: #0a1020;
+    color: #eef4ff;
+    font-family: 'Press Start 2P', monospace;
+    overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+#app {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+}
+
+#game-area {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    background: #143264;
+    overflow: hidden;
+}
+
+#stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+#scan {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--scan-op, 0);
+    background: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--scan-step, 3px) - 1px),
+        rgba(0, 0, 0, .14) calc(var(--scan-step, 3px) - 1px),
+        rgba(0, 0, 0, .14) var(--scan-step, 3px)
+    );
+}
+
+/* ---------- campo de nome do piloto (estilo painel 16-bit) ---------- */
+#start-box {
+    position: absolute;
+    left: 50%;
+    bottom: 9%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    min-width: 320px;
+    max-width: calc(100% - 24px);
+    background: #182038;
+    border: 3px solid #070912;
+    box-shadow:
+        inset 2px 2px 0 #52648c,
+        inset -2px -2px 0 #0c1020,
+        0 10px 28px rgba(0, 0, 0, .75);
+}
+
+#start-box.hidden {
+    display: none;
+}
+
+#start-box label {
+    font-size: 10px;
+    color: #9ad6ff;
+    text-shadow: 2px 2px 0 #070912;
+    letter-spacing: 1px;
+    text-align: center;
+}
+
+.start-row {
+    display: flex;
+    gap: 8px;
+}
+
+#player-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 10px;
+    background: #0d1324;
+    color: #ffe468;
+    border: 2px solid #52648c;
+    outline: none;
+    font: 12px 'Press Start 2P', monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+#player-name:focus {
+    border-color: #ffe468;
+    background: #111930;
+}
+
+#player-name::placeholder {
+    color: #4f6288;
+}
+
+#btn-start {
+    padding: 10px 14px;
+    background: #d8382a;
+    color: #fff8e0;
+    border: 2px solid #070912;
+    box-shadow:
+        inset 2px 2px 0 #ff845c,
+        inset -2px -2px 0 #7a1818;
+    font: 11px 'Press Start 2P', monospace;
+    cursor: pointer;
+    text-shadow: 2px 2px 0 #260a0e;
+    white-space: nowrap;
+}
+
+#btn-start:hover {
+    background: #ec4834;
+}
+
+#btn-start:active {
+    transform: translateY(1px);
+    box-shadow: inset 2px 2px 0 #7a1818;
+}
+
+/* ---------- painel lateral direito: ranking 16-bit ---------- */
+#sidebar {
+    width: clamp(256px, 23vw, 320px);
+    height: 100%;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: #141c32;
+    border-left: 3px solid #070912;
+    box-shadow: inset 2px 0 0 #4a5c84;
+    overflow: hidden;
+}
+
+.sb-head {
+    padding: 10px 8px;
+    text-align: center;
+    background: #1a2440;
+    border: 2px solid #070912;
+    box-shadow:
+        inset 2px 2px 0 #52648c,
+        inset -2px -2px 0 #0c1020;
+}
+
+.sb-title {
+    font-size: 14px;
+    color: #ffb838;
+    text-shadow: 2px 2px 0 #6e1a1a, 3px 3px 0 #070912;
+    letter-spacing: 2px;
+}
+
+.sb-sub {
+    margin-top: 6px;
+    font-size: 7px;
+    color: #9ad6ff;
+    text-shadow: 1px 1px 0 #070912;
+}
+
+.sb-card {
+    padding: 10px;
+    background: #18213a;
+    border: 2px solid #070912;
+    box-shadow:
+        inset 2px 2px 0 #4a5c84,
+        inset -2px -2px 0 #0c1020;
+}
+
+.sb-label {
+    font-size: 7px;
+    color: #88a4cc;
+    margin-bottom: 6px;
+}
+
+.sb-pilot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+#cur-pilot {
+    font-size: 10px;
+    color: #ffe468;
+    text-shadow: 1px 1px 0 #070912;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#btn-edit-name {
+    padding: 4px 6px;
+    background: #243256;
+    color: #cfe4ff;
+    border: 2px solid #070912;
+    box-shadow: inset 1px 1px 0 #5c74a4;
+    font: 7px 'Press Start 2P', monospace;
+    cursor: pointer;
+}
+
+#btn-edit-name:hover {
+    background: #304474;
+    color: #ffffff;
+}
+
+.sb-live {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8px;
+    color: #b8cce8;
+    padding-top: 6px;
+    border-top: 2px solid #0e1426;
+}
+
+.sb-live strong {
+    color: #8ce068;
+    font-weight: normal;
+}
+
+.sb-rank-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px;
+    background: #0e1528;
+    border: 2px solid #070912;
+    box-shadow:
+        inset 2px 2px 0 #090d1a,
+        inset -2px -2px 0 #344468;
+}
+
+#rank-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.rank-item {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 6px;
+    background: #172038;
+    border: 2px solid #0b1020;
+    box-shadow: inset 1px 1px 0 #384a70;
+    font-size: 8px;
+}
+
+.rank-item.top1 {
+    border-color: #d49824;
+    background: #262230;
+}
+
+.rank-item.top2 {
+    border-color: #8ea0bc;
+}
+
+.rank-item.top3 {
+    border-color: #b06c3c;
+}
+
+.rank-item.latest {
+    outline: 2px solid #ffe468;
+    background: #243050;
+}
+
+.rank-pos {
+    color: #88a4cc;
+}
+
+.rank-item.top1 .rank-pos {
+    color: #ffe468;
+}
+
+.rank-item.top2 .rank-pos {
+    color: #e4eefc;
+}
+
+.rank-item.top3 .rank-pos {
+    color: #f0a46c;
+}
+
+.rank-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rank-name {
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rank-wave {
+    font-size: 7px;
+    color: #8ce068;
+}
+
+.rank-score {
+    color: #ffe468;
+    text-align: right;
+    text-shadow: 1px 1px 0 #070912;
+}
+
+.rank-empty {
+    padding: 18px 8px;
+    text-align: center;
+    font-size: 8px;
+    line-height: 1.8;
+    color: #7c94b8;
+}
+
+.sb-foot {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sb-keys {
+    padding: 8px 10px;
+    background: #18213a;
+    border: 2px solid #070912;
+    box-shadow: inset 1px 1px 0 #3f527a;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 7px;
+}
+
+.sb-keys div {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.sb-keys span {
+    color: #ffe468;
+}
+
+.sb-keys em {
+    font-style: normal;
+    color: #d8e6f8;
+}
+
+#btn-clear-rank {
+    padding: 7px 8px;
+    background: #222a44;
+    color: #9ab0cc;
+    border: 2px solid #070912;
+    box-shadow: inset 1px 1px 0 #48587e;
+    font: 7px 'Press Start 2P', monospace;
+    cursor: pointer;
+}
+
+#btn-clear-rank:hover {
+    background: #3a222c;
+    color: #ffb8a8;
+}
+
+/* ---------- controles touch ---------- */
+#touch {
+    display: none;
+}
+
+@media (pointer:coarse) {
+    #touch {
+        display: block;
+    }
+}
+
+#joy {
+    position: absolute;
+    left: 18px;
+    bottom: 18px;
+    width: 120px;
+    height: 120px;
+    border-radius: 30%;
+    background: rgba(255, 255, 255, .07);
+    border: 3px solid rgba(255, 255, 255, .25);
+    touch-action: none;
+    z-index: 8;
+}
+
+#knob {
+    position: absolute;
+    left: 36px;
+    top: 36px;
+    width: 42px;
+    height: 42px;
+    border-radius: 30%;
+    background: rgba(255, 255, 255, .3);
+    pointer-events: none;
+}
+
+#act {
+    position: absolute;
+    right: 22px;
+    bottom: 28px;
+    width: 92px;
+    height: 92px;
+    border-radius: 30%;
+    background: rgba(60, 140, 255, .35);
+    border: 3px solid rgba(160, 210, 255, .6);
+    color: #fff;
+    font: 10px 'Press Start 2P', monospace;
+    touch-action: none;
+    z-index: 8;
+}
+
+/* ---------- responsivo em telas estreitas ---------- */
+@media (max-width: 780px) {
+    #app {
+        flex-direction: column;
+    }
+
+    #sidebar {
+        width: 100%;
+        height: 210px;
+        border-left: none;
+        border-top: 3px solid #070912;
+        box-shadow: inset 0 2px 0 #4a5c84;
+        padding: 8px;
+        gap: 6px;
+    }
+
+    .sb-head,
+    .sb-keys {
+        display: none;
+    }
+
+    #start-box {
+        bottom: 6%;
+        min-width: 260px;
+        padding: 10px 12px;
+    }
+}
