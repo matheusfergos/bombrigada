@@ -811,6 +811,108 @@
     }
     const mountImgs = [null, makeMountain(1, 911), makeMountain(2, 922), makeMountain(3, 933)];
 
+    /* ---------- barragem / represa hidrelétrica 16-bit animada (3x1 tiles, 4 frames de vertedouro) ---------- */
+    const damFrames = [0, 1, 2, 3].map(fr => {
+        const Wd = 136, Hd = 92, ox = 56, oy = 38;
+        const C_HI = hex('#e2e8f2'), C_LT = hex('#bfc8d8'), C_MD = hex('#8e9ab2'), C_DK = hex('#626e88'), C_SH = hex('#424c66');
+        const RD = hex('#747e94'), RL = hex('#a2aec4'), YL = hex('#f2c83a'), BK = hex('#242a3c');
+        const W_HI = hex('#ffffff'), W_LT = hex('#c4f2ff'), W_MD = hex('#52aef2'), W_DK = hex('#2a76cc');
+        const GL = hex('#64c0f4'), GH = hex('#e6faff');
+        return sprite(Wd, Hd, put => {
+            const zb = new Float32Array(Wd * Hd).fill(-1e9);
+            const buf = new Array(Wd * Hd);
+            const putIso = (u, v, z, col) => {
+                const px = Math.round(ox + u - v), py = Math.round(oy + (u + v) * .5 - z);
+                if (px < 1 || py < 1 || px >= Wd - 1 || py >= Hd - 1) return;
+                const dep = u + v + z * .85, idx = py * Wd + px;
+                if (dep >= zb[idx]) { zb[idx] = dep; buf[idx] = col; }
+            };
+            const isGate = u => (u >= 9 && u <= 20) || (u >= 27 && u <= 38) || (u >= 45 && u <= 56);
+            const isPier = u => (u >= 5 && u <= 8) || (u >= 21 && u <= 26) || (u >= 39 && u <= 44) || (u >= 57 && u <= 60);
+            const Hwall = 20;
+            // 1) Corpo inclinado da barragem (u = 0..72 = 3 tiles exatos, v = 0..24 = 1 tile exato)
+            for (let u = 0; u <= 71; u++) {
+                const gate = isGate(u), pier = isPier(u);
+                for (let z = 0; z <= Hwall; z++) {
+                    // Talude frontal inclinado (mais largo na base z=0, mais estreito no topo z=20)
+                    const vFront = Math.round(10 + (1 - z / Hwall) * (pier ? 13 : 11));
+                    for (let v = 0; v <= vFront; v++) {
+                        // Só preenche superfícies visíveis (topo, frente, laterais extremas e trás)
+                        const isTop = z === Hwall, isFront = v >= vFront - 1, isLeft = u === 0, isRight = u === 71, isBack = v === 0;
+                        if (!isTop && !isFront && !isLeft && !isRight && !isBack) continue;
+                        let col;
+                        if (isTop) {
+                            // Passarela de concreto no topo com faixa central e parapeito
+                            if (v === 0 || v === vFront) col = C_HI;
+                            else if (v === 5 && (u % 6 < 3)) col = YL;
+                            else col = bayer(u, v) > .25 ? RL : RD;
+                        } else if (gate && isFront && z <= Hwall - 2) {
+                            // Vertedouro com comportas no topo e queda d'água espumando animada
+                            if (z >= Hwall - 4) col = (u & 1) ? BK : C_DK;
+                            else if (z <= 3) {
+                                // Espuma turbulenta na base da queda
+                                const sp = ((u + fr * 2 + z) % 4 === 0) || bayer(u + fr, z) > .05;
+                                col = sp ? W_HI : W_LT;
+                            } else {
+                                const flow = (z + fr * 3 + (u & 1)) % 6;
+                                col = flow === 0 ? W_HI : flow <= 2 ? W_LT : flow <= 4 ? W_MD : W_DK;
+                            }
+                        } else if (isRight) {
+                            col = z < 4 ? C_SH : C_DK;
+                        } else if (isFront) {
+                            // Concreto com juntas horizontais, umidade na base e sombreamento 16-bit
+                            const seam = (z % 5 === 0);
+                            const wetBase = z <= 3;
+                            const d = bayer(u, z);
+                            if (wetBase) col = d > .1 ? C_DK : C_SH;
+                            else if (pier) col = seam ? C_DK : (d > .2 ? C_HI : C_LT);
+                            else col = seam ? C_DK : (d > .15 ? C_LT : C_MD);
+                        } else {
+                            col = C_MD;
+                        }
+                        putIso(u, v, z, col);
+                    }
+                }
+                // Parapeito e postes de iluminação na crista da barragem
+                if (u % 3 === 0) putIso(u, 10, Hwall + 1, C_HI);
+                if (u % 12 === 6) {
+                    putIso(u, 1, Hwall + 1, C_DK); putIso(u, 1, Hwall + 2, C_DK);
+                    putIso(u, 1, Hwall + 3, YL);
+                }
+                // Faixa amarela/preta de segurança sobre os vertedouros
+                if (gate) putIso(u, 10, Hwall - 1, ((u >> 1) & 1) ? YL : BK);
+            }
+            // 2) Espuma animada na bacia frontal logo abaixo dos 3 vertedouros
+            for (let u = 8; u <= 58; u++) {
+                if (!isGate(u)) continue;
+                for (let dv = 1; dv <= 3; dv++) {
+                    if (((u + dv + fr * 2) % 3) === 0) putIso(u, 22 + dv, 0, dv === 1 ? W_HI : W_LT);
+                }
+            }
+            // 3) Casa de força / Torre de controle da hidrelétrica na cabeceira direita (u = 60..70)
+            for (let z = Hwall + 1; z <= Hwall + 12; z++) {
+                for (let u = 60; u <= 70; u++) for (let v = 1; v <= 9; v++) {
+                    const top = z === Hwall + 12, front = v === 9, right = u === 70, left = u === 60;
+                    if (!top && !front && !right && !left) continue;
+                    let col;
+                    if (top) col = (u === 60 || u === 70 || v === 1 || v === 9) ? C_HI : C_MD;
+                    else if (front) {
+                        if (z === Hwall + 3) col = YL;
+                        else if (z >= Hwall + 6 && z <= Hwall + 9 && u >= 62 && u <= 68 && u !== 65) col = z === Hwall + 9 ? GH : GL;
+                        else col = C_LT;
+                    } else if (right) {
+                        col = (z >= Hwall + 6 && z <= Hwall + 8 && v >= 3 && v <= 7) ? GL : C_DK;
+                    } else col = C_HI;
+                    putIso(u, v, z, col);
+                }
+            }
+            // Transformador / torre de transmissão no topo da casa de força
+            for (let z = Hwall + 13; z <= Hwall + 18; z++) putIso(65, 5, z, z === Hwall + 18 ? hex('#ff4838') : C_DK);
+            putIso(63, 5, Hwall + 16, C_LT); putIso(67, 5, Hwall + 16, C_LT);
+            applySelOut(Wd, Hd, buf, put);
+        });
+    });
+
     /* ---------- veículos 16-bit detalhados (26x20, 4 tipos x 4 direções, sel-out) ---------- */
     const CAR_DIRS = [[-1, 0], [0, -1], [0, 1], [1, 0]]; // 0:TL, 1:TR, 2:BL, 3:BR
     function makeCarSprites(bodyHi, bodyLo, roof, mode = 'car') {
@@ -1406,15 +1508,15 @@
     /* ---------- estado do mundo ---------- */
     const ground = new Uint8Array(N * N), gvar = new Uint8Array(N * N), tree = new Uint8Array(N * N),
         tkind = new Uint8Array(N * N), tvar = new Uint8Array(N * N), tox = new Int8Array(N * N),
-        struct = new Uint8Array(N * N), mount = new Uint8Array(N * N), deco = new Uint8Array(N * N), rmask = new Uint8Array(N * N), wdepth = new Uint8Array(N * N),
+        struct = new Uint8Array(N * N), mount = new Uint8Array(N * N), dam = new Uint8Array(N * N), deco = new Uint8Array(N * N), rmask = new Uint8Array(N * N), wdepth = new Uint8Array(N * N),
         fire = new Float32Array(N * N), fuel = new Float32Array(N * N), wet = new Float32Array(N * N), waterHit = new Float32Array(N * N);
-    let pad = { x: 0, y: 0 }, initTrees = 0, aliveTrees = 0, burnList = [];
+    let pad = { x: 0, y: 0 }, damPos = null, initTrees = 0, aliveTrees = 0, burnList = [];
     let cars = [], clouds = [], birds = [], chimneys = [], floats = [];
     let heli, P = [], state = 'title', wave = 0, waveTime = 0, score = 0, T = 0, tickAcc = 0, dropAcc = 0;
-    let lightningT = 20, flash = 0, bolt = null, boltWarn = null, shake = 0, banner = null, clearT = 0, overT = 0, extTotal = 0;
+    let lightningT = 20, flash = 0, bolt = null, boltWarn = null, shake = 0, banner = null, clearT = 0, overT = 0, extTotal = 0, overReason = 'forest';
     let combo = 0, comboT = 0, sizzleCd = 0, rankGoalPos = 0, rankOvertake = null;
     const COMBO_WIN = 3.8;
-    let wind = { x: 1, y: 0, s: .5 }, windT = 30, filling = false, dropping = false, nearFire = 0, paused = false, inCloud = false;
+    let wind = { x: 1, y: 0, s: .5 }, windT = 30, filling = false, dropping = false, servicing = false, nearFire = 0, paused = false, inCloud = false;
     const cam = { x: 0, y: 0 };
 
     function makeNoise(seed) {
@@ -1435,7 +1537,7 @@
                 const vx = ux + dx, vy = uy + dy;
                 if (vx < 2 || vy < 2 || vx >= N - 2 || vy >= N - 2) continue;
                 const v = vy * N + vx;
-                if (vis[v] || ground[v] === WATER || ground[v] === PAD || struct[v] || mount[v]) continue;
+                if (vis[v] || ground[v] === WATER || ground[v] === PAD || struct[v] || mount[v] || dam[v]) continue;
                 vis[v] = 1; prev[v] = u;
                 if (ground[v] === ROAD) { q.splice(qi, 0, v); } else q.push(v);
             }
@@ -1463,7 +1565,7 @@
                 ground[i] = e < .26 ? WATER : e < .31 ? SAND : GRASS;
                 if (ground[i] === WATER) waterCount++;
                 gvar[i] = r() * 4 | 0; tox[i] = (r() * 5 | 0) - 2;
-                struct[i] = 0; mount[i] = 0; deco[i] = 0; rmask[i] = 0;
+                struct[i] = 0; mount[i] = 0; dam[i] = 0; deco[i] = 0; rmask[i] = 0;
                 fire[i] = 0; wet[i] = 0; fuel[i] = 1;
                 if (ground[i] === SAND && r() < .14) {
                     tree[i] = 1; tkind[i] = 4; tvar[i] = r() * 3 | 0;
@@ -1535,6 +1637,36 @@
         };
         // 1 Pico Majestoso (3x3), 1 Montanha Grande (3x3) e 2 Penhascos/Platôs (2x2)
         for (const mk of [3, 2, 1, 1]) placeMount(mk);
+        // barragem hidrelétrica com reservatório e bacia de descarga próxima à cidade/lago
+        damPos = null;
+        let bestDam = null, bestDamScore = -1e9;
+        for (let y = 5; y <= N - 6; y++) for (let x = 4; x <= N - 7; x++) {
+            const dPad = Math.hypot(x + 1 - pad.x, y - pad.y);
+            if (dPad < 4.5 || dPad > 15) continue;
+            let ok = true, nearWater = 0;
+            for (let dy = -2; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 3; dx++) {
+                const xx = x + dx, yy = y + dy, j = yy * N + xx;
+                if (mount[j] || ground[j] === PAD || Math.hypot(xx - pad.x, yy - pad.y) < 2.5) { ok = false; break; }
+                if (dx >= 0 && dx <= 2 && ground[j] === WATER) nearWater++;
+            }
+            if (!ok) continue;
+            // Prefere borda de lago existente perto da cidade (entre 2 e 9 tiles já sendo água)
+            const sc = (nearWater > 0 ? 10 : 0) + Math.min(6, nearWater) * 2 - Math.abs(dPad - 7.5);
+            if (sc > bestDamScore) { bestDamScore = sc; bestDam = { x, y }; }
+        }
+        if (bestDam) {
+            damPos = bestDam;
+            for (let dy = -2; dy <= 1; dy++) for (let dx = 0; dx <= 2; dx++) {
+                const j = (bestDam.y + dy) * N + (bestDam.x + dx);
+                ground[j] = WATER; tree[j] = 0; deco[j] = 0;
+                if (dy === 0) dam[j] = dx === 2 ? 1 : 2;
+            }
+            // garante cabeceiras em terra firme dos dois lados da barragem
+            for (const sx of [bestDam.x - 1, bestDam.x + 3]) {
+                const j = bestDam.y * N + sx;
+                if (ground[j] !== PAD && !mount[j]) { ground[j] = GRASS; tree[j] = 0; }
+            }
+        }
         // quartel de bombeiros ao lado do heliponto
         for (const [dx, dy] of [[-1, 0], [0, -1], [1, 0], [0, 1]]) {
             const bx = pad.x + dx, by = pad.y + dy, bi = by * N + bx;
@@ -1559,6 +1691,11 @@
             for (const h of hubs) carveRoad(roadStart.x, roadStart.y, h.x, h.y);
             if (hubs.length >= 2) carveRoad(hubs[0].x, hubs[0].y, hubs[1].x, hubs[1].y);
             if (hubs.length >= 4) carveRoad(hubs[2].x, hubs[2].y, hubs[3].x, hubs[3].y);
+            // estrada de acesso até a cabeceira da barragem
+            if (damPos) {
+                const ax = damPos.x + 3, ay = damPos.y;
+                if (ax < N - 2 && ground[ay * N + ax] === GRASS && !mount[ay * N + ax]) carveRoad(roadStart.x, roadStart.y, ax, ay);
+            }
         }
         // calcular máscaras 4-bit de autotiling das estradas
         const roadList = [];
@@ -1590,7 +1727,7 @@
                 const xx = x + dx, yy = y + dy;
                 if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
                 const j = yy * N + xx;
-                if (struct[j] || mount[j]) return false;
+                if (struct[j] || mount[j] || dam[j]) return false;
             }
             return true;
         };
@@ -1680,9 +1817,9 @@
     function newGame() {
         genMap((Date.now() & 0xffffff) ^ (R() * 1e6 | 0));
         waterHit.fill(0);
-        heli = { wx: pad.x + .5, wy: pad.y + .5, z: 0, vx: 0, vy: 0, hd: -Math.PI / 4, tank: 100, rope: 9, swx: 0, swy: 0, shockT: 0 };
+        heli = { wx: pad.x + .5, wy: pad.y + .5, z: 0, vx: 0, vy: 0, hd: -Math.PI / 4, tank: 100, hp: 100, fuel: 100, rope: 9, swx: 0, swy: 0, shockT: 0, heatT: 0 };
         cam.x = (heli.wx - heli.wy) * HW2; cam.y = (heli.wx + heli.wy) * HH2;
-        P = []; floats = []; wave = 0; score = 0; extTotal = 0; burnList = []; banner = null; flash = 0; bolt = null; boltWarn = null; shake = 0; overT = 0; inCloud = false;
+        P = []; floats = []; wave = 0; score = 0; extTotal = 0; burnList = []; banner = null; flash = 0; bolt = null; boltWarn = null; shake = 0; overT = 0; overReason = 'forest'; inCloud = false; servicing = false;
         combo = 0; comboT = 0; sizzleCd = 0; rankOvertake = null; rankGoalPos = ranking.length;
         newRecord = false; paused = false; editingMidGame = false; S.step = 0;
         newWind();
@@ -2052,13 +2189,17 @@
             if (b.wx < -4) b.wx += N + 8; else if (b.wx > N + 4) b.wx -= N + 8;
             if (b.wy < -4) b.wy += N + 8; else if (b.wy > N + 4) b.wy -= N + 8;
         }
-        // fumaça delicada saindo das chaminés das casas
+        // fumaça delicada saindo das chaminés das casas + névoa nos vertedouros da barragem
         if (P.length < 1600) {
             for (const ci of chimneys) {
                 if (R() < dt * .75) {
                     const x = ci % N, y = ci / N | 0;
                     P.push({ t: 4, wx: x + .58, wy: y + .38, z: 24, vz: 8 + R() * 5, vwx: wind.x * wind.s * .45, vwy: wind.y * wind.s * .45, life: 1.4 + R() * .9, max: 2.3 });
                 }
+            }
+            if (damPos && R() < dt * 7) {
+                const gx = damPos.x + .55 + R() * 1.85, gy = damPos.y + .95;
+                P.push({ t: R() < .55 ? 4 : 3, wx: gx, wy: gy, z: 2 + R() * 4, vz: 10 + R() * 14, vwx: (R() - .5) * .35, vwy: .25 + R() * .3, life: .65 + R() * .45, max: 1.1 });
             }
         }
     }
@@ -2107,14 +2248,16 @@
     function shockHeli() {
         heli.shockT = 1.85;
         heli.tank = Math.max(0, heli.tank - 25);
+        heli.hp = Math.max(0, heli.hp - 28);
         const ang = R() * Math.PI * 2;
         heli.vx += Math.cos(ang) * 115;
         heli.vy += Math.sin(ang) * 95;
         heli.z = Math.max(26, heli.z - 12);
         shake = 8.5;
         zapSound();
-        addFloat(heli.wx, heli.wy, heli.z + 14, '-25% ÁGUA', '#ff7c48', true);
-        banner = { text: 'RAIO NO HELICÓPTERO!', sub: 'TURBULÊNCIA E PERDA DE ÁGUA!', t: 2.2 };
+        addFloat(heli.wx, heli.wy, heli.z + 18, '-28 VIDA!', '#ff5c48', true);
+        addFloat(heli.wx, heli.wy, heli.z + 8, '-25% ÁGUA', '#ffaa48', false);
+        banner = { text: 'RAIO NO HELICÓPTERO!', sub: 'DANO NO CASCO E TURBULÊNCIA!', t: 2.2 };
         for (let k = 0; k < 22; k++) {
             P.push({
                 t: 5, wx: heli.wx + (R() - .5) * .6, wy: heli.wy + (R() - .5) * .6,
@@ -2219,17 +2362,47 @@
         heli.wy = Math.max(.5, Math.min(N - .5, heli.wy + wvy * dt));
         if (sp > 24) { let dd = Math.atan2(wvy, wvx) - heli.hd; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); heli.hd += dd * Math.min(1, dt * 5); }
 
-        const gi = (heli.wy | 0) * N + (heli.wx | 0), overWater = ground[gi] === WATER;
+        const gi = (heli.wy | 0) * N + (heli.wx | 0), overWater = ground[gi] === WATER && !dam[gi];
+        const onPad = Math.hypot(heli.wx - (pad.x + .5), heli.wy - (pad.y + .5)) < 1.15;
         const act = K[' '] || K.act;
         filling = act && overWater && heli.tank < 100 && heli.shockT <= 0;
         dropping = act && !overWater && heli.tank > 0 && heli.shockT <= 0;
-        const targetZ = filling ? 21 : (heli.shockT > 0 ? 48 + Math.sin(T * 26) * 5 : 57);
+        servicing = onPad && sp < 48 && !dropping && (heli.fuel < 100 || heli.hp < 100);
+        const targetZ = servicing ? 18 : filling ? 21 : (heli.shockT > 0 ? 48 + Math.sin(T * 26) * 5 : 57);
         heli.z += (targetZ - heli.z) * Math.min(1, dt * 2.5);
         heli.rope += ((filling ? heli.z - 2 : 10) - heli.rope) * Math.min(1, dt * 4);
         // pêndulo suave do balde por inércia do helicóptero
         const swScale = filling ? .01 : .055;
         heli.swx += (-heli.vx * swScale - heli.swx) * Math.min(1, dt * 7);
         heli.swy += (-heli.vy * swScale * .5 - heli.swy) * Math.min(1, dt * 7);
+        if (servicing) {
+            const wasLow = heli.fuel < 100 || heli.hp < 100;
+            heli.fuel = Math.min(100, heli.fuel + 36 * dt);
+            heli.hp = Math.min(100, heli.hp + 26 * dt);
+            if (wasLow && heli.fuel >= 100 && heli.hp >= 100) {
+                blip([587, 784, 1046], .07);
+                addFloat(heli.wx, heli.wy, heli.z + 14, 'BASE OK! 100%', '#88ff70', true);
+            }
+            if (R() < dt * 10 && P.length < 1800) P.push({ t: 4, wx: heli.wx + (R() - .5) * .5, wy: heli.wy + (R() - .5) * .5, z: 6, vz: 10 + R() * 8, vwx: (R() - .5) * .4, vwy: (R() - .5) * .4, life: .5, max: .5 });
+        } else if (state === 'play') {
+            // consumo realista de combustível em voo (~50-65s de autonomia -> exige visita tática à base)
+            const burnRate = 1.35 + (sp / 150) * .65 + (heli.tank / 100) * .25;
+            heli.fuel = Math.max(0, heli.fuel - burnRate * dt);
+        }
+        // calor extremo ao pairar diretamente sobre chamas fortes sem soltar água
+        if (state === 'play' && fire[gi] > .62 && !dropping) {
+            heli.heatT += dt;
+            if (heli.heatT > .45) {
+                heli.hp = Math.max(0, heli.hp - 7.5 * dt);
+                if (R() < dt * 14 && P.length < 1800) P.push({ t: 0, wx: heli.wx + (R() - .5) * .4, wy: heli.wy + (R() - .5) * .4, z: heli.z - 2, vz: 14, vwx: (R() - .5), vwy: (R() - .5), life: .35, max: .35 });
+            }
+        } else {
+            heli.heatT = Math.max(0, heli.heatT - dt * 2.5);
+        }
+        // fumaça de avaria quando vida está baixa
+        if (heli.hp < 40 && R() < dt * (heli.hp < 20 ? 14 : 7) && P.length < 1800) {
+            P.push({ t: 1, wx: heli.wx + (R() - .5) * .3, wy: heli.wy + (R() - .5) * .3, z: heli.z + 2, vz: 8 + R() * 6, vwx: wind.x * wind.s * .6, vwy: wind.y * wind.s * .6, life: 1.0 + R() * .6, max: 1.6 });
+        }
         if (filling && heli.z - heli.rope < 6) {
             const before = heli.tank; heli.tank = Math.min(100, heli.tank + 40 * dt);
             if (before < 100 && heli.tank >= 100) blip([660, 880], .07);
@@ -2299,8 +2472,9 @@
                     }
                 }
             }
-            if (aliveTrees / initTrees < .5) {
-                state = 'over'; overT = .8; filling = dropping = false; boltWarn = null;
+            if (aliveTrees / initTrees < .5 || heli.fuel <= 0 || heli.hp <= 0) {
+                overReason = heli.hp <= 0 ? 'hp' : heli.fuel <= 0 ? 'fuel' : 'forest';
+                state = 'over'; overT = .8; filling = dropping = servicing = false; boltWarn = null;
                 recordScore();
                 blip([392, 330, 262, 196], .18, 'triangle', .18);
             } else if (burnList.length === 0 && waveTime > 2) {
@@ -2527,6 +2701,9 @@
                 const mk = mount[i], mImg = mountImgs[mk], mSh = mountShadows[mk];
                 ctx.drawImage(mSh, sx - (mSh.width >> 1) + 6, sy + 27 - mSh.height);
                 ctx.drawImage(mImg, sx - (mImg.width >> 1), sy + 26 - mImg.height);
+            }
+            if (dam[i] === 1) {
+                ctx.drawImage(damFrames[Math.floor(T * 7) & 3], sx - 104, sy - 62);
             }
             if (struct[i]) {
                 const sImg = structImgs[struct[i]];
@@ -2807,6 +2984,7 @@
         for (let i = 0; i < N * N; i++) {
             const x = i % N, y = i / N | 0; let c;
             if (fire[i] > 0) c = blink ? [255, 232, 76] : [255, 64, 32];
+            else if (dam[i]) c = [212, 224, 238];
             else if (mount[i]) {
                 const mk = mount[i] > 10 ? mount[i] - 10 : mount[i];
                 c = mk === 3 ? [208, 218, 232] : mk === 2 ? [136, 134, 148] : [114, 128, 118];
@@ -2820,7 +2998,7 @@
             else if (ground[i] === WATER) c = wdepth[i] === 0 ? [58, 134, 212] : wdepth[i] === 1 ? [40, 98, 186] : [28, 72, 148];
             else if (tree[i] === 1) c = tkind[i] === 2 ? [216, 172, 42] : tkind[i] === 3 ? [184, 88, 168] : [36, 114, 52];
             else if (tree[i] === 2 || ground[i] === ASH) c = [66, 56, 48];
-            else if (ground[i] === PAD) c = [228, 232, 240];
+            else if (ground[i] === PAD) c = ((heli.fuel < 28 || heli.hp < 35) && blink) ? [120, 248, 255] : [228, 232, 240];
             else if (ground[i] === SAND) c = [212, 184, 118];
             else c = [84, 158, 66];
             const px = x - y + N - 1, py = (x + y) >> 1;
@@ -2846,19 +3024,37 @@
     function drawHUD(hsx, hyy) {
         if (state === 'title') { drawTitle(); return; }
         panel(0, 0, W, 20, '#1a223a');
-        const bw = W < 440 ? 54 : 76, mw = W < 440 ? 74 : 110;
-        txt('ÁGUA', 8, 7, '#9ad6ff');
-        const low = heli.tank < 20 && Math.floor(T * 4) % 2;
-        bar(42, 6, bw, 8, heli.tank / 100, low ? '#e03c2c' : '#2e86e8', low ? '#ff8470' : '#78c4ff');
-        const mx = W - mw - 8;
-        const mid = Math.round((42 + bw + mx - 36) / 2);
-        txt('PTS ' + String(score).padStart(6, '0'), mid - 8, 7, '#ffe468', 'right');
-        txt('RODADA ' + wave, mid + 8, 7, '#ffffff', 'left');
+        // 4 barras distribuídas igualmente (PTS e RODADA ficam destacados junto ao Ranking lateral)
+        const slotW = Math.floor((W - 14) / 4);
+        const barW = Math.max(26, slotW - 40);
+        const blinkFast = Math.floor(T * 5) % 2;
+        // 1) ÁGUA
+        const x0 = 7;
+        txt('ÁGUA', x0, 7, '#9ad6ff');
+        const lowW = heli.tank < 20 && blinkFast;
+        bar(x0 + 32, 6, barW, 8, heli.tank / 100, lowW ? '#e03c2c' : '#2e86e8', lowW ? '#ff8470' : '#78c4ff');
+        // 2) VIDA
+        const x1 = 7 + slotW;
+        const lowHp = heli.hp < 30 && blinkFast;
+        const hpCol = lowHp ? '#ff3828' : heli.hp < 55 ? '#e09628' : '#32c462';
+        const hpHi = lowHp ? '#ff9484' : heli.hp < 55 ? '#ffd06c' : '#7ef29c';
+        txt('VIDA', x1, 7, lowHp ? '#ff8470' : '#8ef0a4');
+        bar(x1 + 32, 6, barW, 8, heli.hp / 100, hpCol, hpHi);
+        // 3) COMBUSTÍVEL
+        const x2 = 7 + slotW * 2;
+        const lowF = heli.fuel < 22 && blinkFast;
+        const fCol = lowF ? '#e03c2c' : heli.fuel < 40 ? '#e68c24' : '#e4b22c';
+        const fHi = lowF ? '#ff8874' : heli.fuel < 40 ? '#ffc464' : '#ffe878';
+        txt('COMB', x2, 7, lowF ? '#ff8470' : '#ffe078');
+        bar(x2 + 32, 6, barW, 8, heli.fuel / 100, fCol, fHi);
+        // 4) MATA (com marcador do limite de 50%)
+        const x3 = 7 + slotW * 3;
         const health = aliveTrees / initTrees;
-        txt('MATA', mx - 34, 7, '#8ce068');
-        bar(mx, 6, mw, 8, health, health < .6 ? '#e09628' : '#3eb040', health < .6 ? '#ffd06c' : '#80e86c');
-        ctx.fillStyle = '#070912'; ctx.fillRect(mx + Math.round(mw * .5) - 1, 4, 3, 12);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(mx + Math.round(mw * .5), 4, 1, 12);
+        txt('MATA', x3, 7, '#8ce068');
+        const mx = x3 + 32;
+        bar(mx, 6, barW, 8, health, health < .6 ? '#e09628' : '#3eb040', health < .6 ? '#ffd06c' : '#80e86c');
+        ctx.fillStyle = '#070912'; ctx.fillRect(mx + Math.round(barW * .5) - 1, 4, 3, 12);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(mx + Math.round(barW * .5), 4, 1, 12);
 
         // vento + focos (painel 16-bit)
         panel(4, H - 40, 106, 36, '#182038');
@@ -2922,12 +3118,16 @@
         if (state === 'play' || state === 'clear') {
             const gi = (heli.wy | 0) * N + (heli.wx | 0), overWater = ground[gi] === WATER, act = K[' '] || K.act;
             let hint = null;
-            if (overWater && heli.tank >= 100) hint = ['TANQUE CHEIO!', '#9ad6ff'];
+            if (servicing) hint = ['REABASTECENDO NA BASE...', '#88ff70'];
+            else if (heli.heatT > .45) hint = ['CALOR EXTREMO! SAIA DO FOGO', '#ff5c48'];
+            else if (heli.fuel < 22) hint = ['COMBUSTÍVEL BAIXO! VOLTE À BASE', '#ffe078'];
+            else if (heli.hp < 30) hint = ['CASCO AVARIADO! REPARE NA BASE', '#ff7c48'];
+            else if (overWater && heli.tank >= 100) hint = ['TANQUE CHEIO!', '#9ad6ff'];
             else if (overWater && !act) hint = [isTouch() ? 'SEGURE ÁGUA P/ ENCHER' : 'SEGURE ESPAÇO P/ ENCHER', '#9ad6ff'];
             else if (!overWater && heli.tank <= 0) hint = ['SEM ÁGUA! VÁ AO LAGO', '#ff7c48'];
-            if (hint && Math.floor(T * 3) % 3) {
-                const hxClamped = Math.max(92, Math.min(W - 92, hsx));
-                const hyClamped = Math.max(24, hyy - 46);
+            if (hint && (servicing || Math.floor(T * 3) % 3)) {
+                const hxClamped = Math.max(108, Math.min(W - 108, hsx));
+                const hyClamped = Math.max(42, hyy - 46);
                 txt(hint[0], hxClamped, hyClamped, hint[1], 'center');
             }
         }
@@ -2947,9 +3147,11 @@
             ctx.fillStyle = 'rgba(10,4,6,.72)'; ctx.fillRect(0, 0, W, H);
             const oyBox = Math.max(24, Math.round(H * .5 - 102));
             panel(Math.round(W / 2) - 166, oyBox, 332, 142, '#22141a');
-            txt('FLORESTA PERDIDA', W / 2, oyBox + 16, '#ff5c30', 'center', 16);
+            const overTitle = overReason === 'hp' ? 'HELICÓPTERO AVARIADO' : overReason === 'fuel' ? 'SEM COMBUSTÍVEL' : 'FLORESTA PERDIDA';
+            const overSub = overReason === 'hp' ? 'A AERONAVE SOFREU DANOS CRÍTICOS' : overReason === 'fuel' ? 'O COMBUSTÍVEL ACABOU EM VOO' : 'MAIS DA METADE DA MATA QUEIMOU';
+            txt(overTitle, W / 2, oyBox + 16, '#ff5c30', 'center', 16);
             if (newRecord && Math.floor(T * 3) % 2) txt('NOVO RECORDE NO RANKING!', W / 2, oyBox + 44, '#ffe468', 'center');
-            else txt('MAIS DA METADE DA MATA QUEIMOU', W / 2, oyBox + 44, '#f0d0c0', 'center');
+            else txt(overSub, W / 2, oyBox + 44, '#f0d0c0', 'center');
             txt('PILOTO: ' + playerName, W / 2, oyBox + 70, '#9ad6ff', 'center');
             txt('PONTOS: ' + score, W / 2, oyBox + 92, '#ffe468', 'center');
             txt('RODADA: ' + wave + '   FOCOS APAGADOS: ' + extTotal, W / 2, oyBox + 114, '#ffffff', 'center');
@@ -2962,15 +3164,16 @@
         txt('BOMBRIGADA', W / 2 + 2, ty + 14, '#8c1e1e', 'center', 24);
         txt('BOMBRIGADA', W / 2, ty + 12, '#ffb838', 'center', 24);
         txt('APAGUE AS QUEIMADAS E OS FOCOS DE INCÊNDIO', W / 2, ty + 48, '#d4e4f8', 'center');
-        panel(Math.round(W / 2) - 156, ty + 80, 312, 110, '#141c30');
+        panel(Math.round(W / 2) - 156, ty + 80, 312, 114, '#141c30');
         const lines = [
             ['SETAS / WASD', 'VOAR'],
-            ['ESPAÇO NO LAGO', 'ENCHER'],
+            ['ESPAÇO NO LAGO', 'ENCHER ÁGUA'],
             ['ESPAÇO NO FOGO', 'SOLTAR ÁGUA'],
+            ['HELIPONTO BASE', 'COMB / REPARO'],
             ['ESC / M', 'PAUSA / SOM'],
         ];
-        lines.forEach(([a, b], k) => { txt(a, W / 2 - 8, ty + 92 + k * 16, '#ffe468', 'right'); txt(b, W / 2 + 8, ty + 92 + k * 16, '#ffffff'); });
-        txt('NÃO DEIXE MAIS DA METADE DA MATA QUEIMAR', W / 2, ty + 168, '#8ce068', 'center');
+        lines.forEach(([a, b], k) => { txt(a, W / 2 - 8, ty + 90 + k * 14, '#ffe468', 'right'); txt(b, W / 2 + 8, ty + 90 + k * 14, '#ffffff'); });
+        txt('PROTEJA A MATA, A VIDA E O COMBUSTÍVEL', W / 2, ty + 174, '#8ce068', 'center');
     }
 
     /* ---------- loop ---------- */

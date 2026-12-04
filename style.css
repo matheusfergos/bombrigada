@@ -232,17 +232,42 @@ canvas {
 }
 
 .sb-live {
-    display: flex;
-    justify-content: space-between;
-    font-size: 8px;
-    color: #b8cce8;
-    padding-top: 6px;
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 8px;
+    padding-top: 8px;
     border-top: 2px solid #0e1426;
 }
 
-.sb-live strong {
-    color: #8ce068;
+.sb-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 6px;
+    background: #0d1324;
+    border: 2px solid #070912;
+    box-shadow: inset 1px 1px 0 #314064;
+}
+
+.sb-stat-k {
+    font-size: 7px;
+    color: #9ad6ff;
+    letter-spacing: 1px;
+}
+
+.sb-stat strong {
+    font-size: 11px;
     font-weight: normal;
+    text-shadow: 2px 2px 0 #070912;
+}
+
+.sb-pts strong {
+    color: #ffe468;
+}
+
+.sb-wave strong {
+    color: #ffffff;
 }
 
 .sb-rank-wrap {
